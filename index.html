@@ -1,0 +1,1659 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>journey in soccer — 3D 유럽 5대 리그 구단 허브</title>
+<style>
+  :root {
+    --bg-deep: #040914;
+    --bg-panel: rgba(8, 15, 30, 0.88);
+    --bg-card: rgba(15, 25, 48, 0.78);
+    --bg-card-hover: rgba(24, 42, 76, 0.94);
+    --border: rgba(148, 163, 184, 0.22);
+    --border-accent: rgba(52, 211, 153, 0.55);
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+    --emerald: #10b981;
+    --emerald-light: #34d399;
+    --sky: #38bdf8;
+    --radius-lg: 16px;
+    --radius-md: 12px;
+    --radius-sm: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 45%, #0c1933 0%, #050b18 65%, #02050b 100%);
+    color: var(--text-main);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+    touch-action: none;
+  }
+
+  /* Full-screen Globe Canvas */
+  #globe-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+    z-index: 1;
+  }
+  #globe-canvas:active { cursor: grabbing; }
+
+  /* Glassmorphism utility */
+  .glass {
+    background: var(--bg-panel);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+  }
+
+  /* Top Category Filter Bar */
+  .top-bar {
+    position: fixed;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: var(--radius-lg);
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .brand-badge {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #10b981, #0ea5e9);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
+  }
+  .brand-title {
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #fff;
+    line-height: 1.1;
+  }
+  .brand-sub {
+    font-size: 10.5px;
+    color: var(--emerald-light);
+    font-weight: 600;
+  }
+
+  .filter-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    max-width: 100%;
+  }
+  .filter-group::-webkit-scrollbar { display: none; }
+
+  .filter-btn {
+    border: 1px solid var(--border);
+    background: rgba(15, 23, 42, 0.78);
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 7px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.18s ease;
+    flex-shrink: 0;
+  }
+  .filter-btn:hover {
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.35);
+    background: rgba(30, 41, 59, 0.92);
+  }
+  .filter-btn.active {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.95), rgba(5, 150, 105, 0.95));
+    color: #fff;
+    border-color: rgba(110, 231, 183, 0.85);
+    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+  }
+
+  /* Left Sidebar Club List */
+  .sidebar {
+    position: fixed;
+    top: 72px;
+    left: 12px;
+    bottom: 12px;
+    width: 280px;
+    max-width: calc(100vw - 24px);
+    z-index: 30;
+    border-radius: var(--radius-lg);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: transform 0.25s ease, opacity 0.25s ease;
+  }
+  .sidebar.collapsed {
+    transform: translateX(calc(-100% - 20px));
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .sidebar-header {
+    padding: 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .sidebar-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .sidebar-title {
+    font-size: 13px;
+    font-weight: 800;
+    color: #fff;
+  }
+  .count-badge {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--emerald-light);
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+  .search-input {
+    width: 100%;
+    padding: 8px 11px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: rgba(2, 6, 23, 0.72);
+    color: #fff;
+    font-size: 12.5px;
+    outline: none;
+    transition: border-color 0.18s ease;
+  }
+  .search-input:focus { border-color: var(--emerald-light); }
+  .search-input::placeholder { color: #64748b; }
+
+  .club-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    touch-action: pan-y;
+  }
+  .club-list::-webkit-scrollbar { width: 5px; }
+  .club-list::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.3);
+    border-radius: 999px;
+  }
+
+  .club-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    border-radius: var(--radius-md);
+    border: 1px solid transparent;
+    background: var(--bg-card);
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.16s ease;
+    width: 100%;
+  }
+  .club-item:hover {
+    background: var(--bg-card-hover);
+    border-color: rgba(255, 255, 255, 0.18);
+    transform: translateX(2px);
+  }
+  .club-item.active {
+    background: rgba(6, 78, 59, 0.68);
+    border-color: var(--emerald-light);
+  }
+  .club-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    border: 2px solid rgba(255, 255, 255, 0.78);
+    box-shadow: 0 0 8px rgba(0, 0, 0, 0.45);
+  }
+  .club-meta {
+    min-width: 0;
+    flex: 1;
+  }
+  .club-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: #f8fafc;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .club-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+  }
+
+  /* Sidebar toggle button */
+  .sidebar-toggle {
+    position: fixed;
+    top: 72px;
+    left: 12px;
+    z-index: 35;
+    display: none;
+    padding: 8px 12px;
+    border-radius: var(--radius-md);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .sidebar-toggle.visible { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* Bottom Zoom Controls */
+  .bottom-controls {
+    position: fixed;
+    right: 12px;
+    bottom: 12px;
+    z-index: 25;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 999px;
+  }
+  .zoom-btn {
+    border: 1px solid var(--border);
+    background: rgba(15, 23, 42, 0.88);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 800;
+    min-width: 32px;
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+  .zoom-btn:hover {
+    background: rgba(52, 211, 153, 0.25);
+    border-color: var(--border-accent);
+  }
+  .zoom-badge {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--emerald-light);
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    padding: 4px 9px;
+    border-radius: 999px;
+    min-width: 54px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .hint-text {
+    font-size: 11px;
+    color: var(--text-muted);
+    padding: 0 6px;
+    white-space: nowrap;
+  }
+
+  /* Hover Tooltip */
+  #tooltip {
+    position: fixed;
+    pointer-events: none;
+    z-index: 45;
+    display: none;
+    transform: translate(-50%, -140%);
+    background: rgba(2, 6, 23, 0.94);
+    color: #fff;
+    border: 1px solid rgba(56, 189, 248, 0.5);
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  }
+
+  /* Right Detail Drawer & Backdrop */
+  #drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.45);
+    backdrop-filter: blur(2px);
+    z-index: 55;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.24s ease;
+  }
+  #drawer-backdrop.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  #right-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    height: 100%;
+    width: 390px;
+    max-width: 92vw;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    transform: translateX(100%);
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    border-left: 1px solid var(--border);
+    background: rgba(7, 13, 27, 0.96);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    overflow-y: auto;
+    touch-action: pan-y;
+  }
+  #right-drawer.open { transform: translateX(0); }
+
+  .drawer-accent-bar {
+    height: 6px;
+    width: 100%;
+    flex-shrink: 0;
+  }
+  .drawer-header {
+    padding: 16px 18px 12px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .drawer-club-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .drawer-club-badge {
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2.5px solid rgba(255, 255, 255, 0.78);
+    flex-shrink: 0;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  }
+  .drawer-club-name {
+    font-size: 19px;
+    font-weight: 900;
+    color: #fff;
+    line-height: 1.15;
+  }
+  .drawer-league {
+    font-size: 12px;
+    color: var(--emerald-light);
+    font-weight: 700;
+    margin-top: 3px;
+  }
+  .close-btn {
+    border: 1px solid var(--border);
+    background: rgba(30, 41, 59, 0.85);
+    color: #e2e8f0;
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    font-size: 16px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .close-btn:hover { background: rgba(239, 68, 68, 0.35); border-color: rgba(248, 113, 113, 0.6); }
+
+  .drawer-body {
+    padding: 16px 18px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* Miniature 3D Stadium Box */
+  .stadium-card {
+    background: radial-gradient(circle at 50% 35%, rgba(16, 185, 129, 0.14), rgba(2, 6, 23, 0.92));
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    position: relative;
+  }
+  #stadium-canvas {
+    width: 100%;
+    height: 210px;
+    display: block;
+  }
+  .stadium-label {
+    position: absolute;
+    left: 10px;
+    bottom: 8px;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #cbd5e1;
+    background: rgba(2, 6, 23, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    padding: 3px 8px;
+    border-radius: 999px;
+  }
+
+  /* Info Grid */
+  .info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .info-box {
+    background: rgba(15, 23, 42, 0.75);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px;
+  }
+  .info-label {
+    font-size: 10.5px;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+  .info-value {
+    font-size: 13px;
+    color: #fff;
+    font-weight: 800;
+    margin-top: 3px;
+  }
+
+  /* Action Links */
+  .links-title {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--text-muted);
+    letter-spacing: 0.02em;
+  }
+  .links-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .link-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-decoration: none;
+    color: #fff;
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: rgba(30, 41, 59, 0.78);
+    transition: all 0.16s ease;
+  }
+  .link-btn:hover {
+    transform: translateY(-1px);
+    border-color: var(--emerald-light);
+    background: rgba(16, 185, 129, 0.2);
+  }
+  .link-btn.primary {
+    grid-column: span 2;
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.9), rgba(14, 165, 233, 0.9));
+    border-color: rgba(110, 231, 183, 0.7);
+  }
+
+  /* Hashtag Box */
+  .hashtag-card {
+    background: rgba(15, 23, 42, 0.75);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .hashtag-text {
+    font-size: 12px;
+    color: #7dd3fc;
+    line-height: 1.5;
+    word-break: break-word;
+    user-select: text;
+  }
+  .copy-btn {
+    border: 1px solid rgba(56, 189, 248, 0.5);
+    background: rgba(14, 165, 233, 0.18);
+    color: #e0f2fe;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 9px 12px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+  .copy-btn:hover { background: rgba(14, 165, 233, 0.32); }
+
+  /* Toast */
+  #toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%) translateY(20px);
+    background: rgba(6, 78, 59, 0.96);
+    border: 1px solid var(--emerald-light);
+    color: #fff;
+    padding: 9px 16px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 700;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.22s ease;
+  }
+  #toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Mobile responsiveness */
+  @media (max-width: 820px) {
+    .sidebar {
+      top: 118px;
+      width: 260px;
+      bottom: 64px;
+    }
+    .sidebar-toggle {
+      top: 118px;
+    }
+    .hint-text { display: none; }
+    .bottom-controls {
+      left: 50%;
+      right: auto;
+      transform: translateX(-50%);
+    }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="globe-canvas"></canvas>
+
+<!-- Top Category Filter Bar -->
+<header class="top-bar glass">
+  <div class="brand">
+    <div class="brand-badge">⚽</div>
+    <div>
+      <div class="brand-title">journey in soccer</div>
+      <div class="brand-sub">3D 유럽 5대 리그 구단 허브 · 96개 구단</div>
+    </div>
+  </div>
+  <nav id="filter-bar" class="filter-group" aria-label="리그 필터"></nav>
+</header>
+
+<!-- Toggle Button for Sidebar -->
+<button id="sidebar-open-btn" class="sidebar-toggle glass" type="button">☰ 구단 목록</button>
+
+<!-- Left Sidebar -->
+<aside id="sidebar" class="sidebar glass">
+  <div class="sidebar-header">
+    <div class="sidebar-title-row">
+      <span class="sidebar-title">구단 디렉터리</span>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span id="count-badge" class="count-badge">96</span>
+        <button id="sidebar-close-btn" class="close-btn" type="button" style="width:24px;height:24px;font-size:13px;" title="목록 접기">×</button>
+      </div>
+    </div>
+    <input id="search-input" class="search-input" type="text" placeholder="구단명, 도시, 구장 검색...">
+  </div>
+  <div id="club-list" class="club-list"></div>
+</aside>
+
+<!-- Bottom Zoom Controls -->
+<div class="bottom-controls glass">
+  <button id="zoom-in" class="zoom-btn" type="button" title="확대">+</button>
+  <span id="zoom-badge" class="zoom-badge">1.9x</span>
+  <button id="zoom-out" class="zoom-btn" type="button" title="축소">&minus;</button>
+  <button id="zoom-reset" class="zoom-btn" type="button">초기화</button>
+  <span class="hint-text">드래그로 회전 · 휠/핀치로 확대(최대 100x) · 핀 클릭으로 구장 보기</span>
+</div>
+
+<!-- Hover Tooltip -->
+<div id="tooltip"></div>
+
+<!-- Right Detail Drawer Backdrop -->
+<div id="drawer-backdrop"></div>
+
+<!-- Right Detail Drawer -->
+<aside id="right-drawer" aria-hidden="true">
+  <div id="drawer-accent" class="drawer-accent-bar"></div>
+  <div class="drawer-header">
+    <div class="drawer-club-row">
+      <div id="drawer-badge" class="drawer-club-badge"></div>
+      <div>
+        <div id="drawer-name" class="drawer-club-name">Club Name</div>
+        <div id="drawer-league" class="drawer-league">League</div>
+      </div>
+    </div>
+    <button id="drawer-close" class="close-btn" type="button" aria-label="닫기">×</button>
+  </div>
+  <div class="drawer-body">
+    <div class="stadium-card">
+      <canvas id="stadium-canvas"></canvas>
+      <div id="stadium-3d-label" class="stadium-label">3D 미니 구장 뷰 · 자동 회전</div>
+    </div>
+
+    <div class="info-grid">
+      <div class="info-box">
+        <div class="info-label">홈 구장</div>
+        <div id="info-stadium" class="info-value">-</div>
+      </div>
+      <div class="info-box">
+        <div class="info-label">수용 인원</div>
+        <div id="info-capacity" class="info-value">-</div>
+      </div>
+      <div class="info-box">
+        <div class="info-label">연고 도시</div>
+        <div id="info-city" class="info-value">-</div>
+      </div>
+      <div class="info-box">
+        <div class="info-label">소속 국가 / 리그</div>
+        <div id="info-country" class="info-value">-</div>
+      </div>
+    </div>
+
+    <div class="links-title">공식 채널 바로가기</div>
+    <div class="links-grid">
+      <a id="link-official" class="link-btn primary" href="#" target="_blank" rel="noopener noreferrer">🌐 공식 웹사이트 열기</a>
+      <a id="link-ig" class="link-btn" href="#" target="_blank" rel="noopener noreferrer">📸 Instagram</a>
+      <a id="link-yt" class="link-btn" href="#" target="_blank" rel="noopener noreferrer">▶️ YouTube</a>
+      <a id="link-x" class="link-btn" href="#" target="_blank" rel="noopener noreferrer" style="grid-column: span 2;">𝕏 공식 계정</a>
+    </div>
+
+    <div class="hashtag-card">
+      <div class="links-title">인스타그램 포스팅용 해시태그</div>
+      <div id="hashtag-text" class="hashtag-text">#football</div>
+      <button id="copy-hashtags" class="copy-btn" type="button">해시태그 원클릭 복사</button>
+    </div>
+  </div>
+</aside>
+
+<!-- Toast Notification -->
+<div id="toast">해시태그가 복사되었습니다!</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  'use strict';
+
+  // =========================================================================
+  // 1. Inline Continent & European Island Polygons (Zero External JSON)
+  // =========================================================================
+  const LAND_POLYGONS = [
+    // Great Britain
+    { highlight: true, color: '#1e3a5f', pts: [
+      [-5.5,50.1],[-4.0,50.3],[-1.8,50.7],[0.3,50.8],[1.4,51.3],[1.7,52.5],[0.3,52.9],
+      [-0.2,53.6],[-1.1,54.6],[-1.7,55.5],[-2.1,56.5],[-1.8,57.5],[-3.1,57.7],[-3.5,58.6],
+      [-5.1,58.6],[-5.7,57.2],[-5.4,55.8],[-4.5,54.8],[-3.1,54.1],[-3.2,53.4],[-4.6,53.2],
+      [-4.1,52.2],[-5.2,51.8],[-3.5,51.4],[-4.5,51.0],[-5.5,50.1]
+    ]},
+    // Ireland
+    { highlight: true, color: '#1c3556', pts: [
+      [-9.8,51.8],[-8.1,51.9],[-6.3,52.3],[-6.1,53.3],[-6.0,54.2],[-5.5,54.7],[-6.5,55.2],
+      [-7.8,55.1],[-8.5,54.6],[-9.9,54.2],[-10.0,53.3],[-9.3,52.5],[-9.8,51.8]
+    ]},
+    // Iberian Peninsula (Spain & Portugal)
+    { highlight: true, color: '#243c5a', pts: [
+      [-9.2,43.0],[-7.8,43.7],[-4.0,43.4],[-1.8,43.4],[0.5,42.5],[3.2,42.4],[2.2,41.4],
+      [0.6,40.7],[-0.4,39.4],[-0.7,37.8],[-2.4,36.8],[-5.4,36.0],[-6.9,37.1],[-8.9,37.0],
+      [-9.4,38.7],[-8.8,40.2],[-8.9,41.8],[-9.2,43.0]
+    ]},
+    // France
+    { highlight: true, color: '#1f4068', pts: [
+      [-1.8,43.4],[-1.4,46.0],[-4.7,48.3],[-1.5,48.7],[1.6,50.9],[2.6,51.1],[4.2,49.9],
+      [6.0,49.5],[7.6,49.0],[7.6,47.6],[6.8,46.4],[6.9,45.2],[7.5,43.8],[5.0,43.3],
+      [3.2,42.4],[0.5,42.5],[-1.8,43.4]
+    ]},
+    // Corsica
+    { highlight: true, color: '#1f4068', pts: [
+      [8.6,42.0],[9.4,42.9],[9.5,41.9],[9.2,41.4],[8.6,42.0]
+    ]},
+    // Italy
+    { highlight: true, color: '#1b4353', pts: [
+      [6.7,45.8],[7.5,43.8],[9.0,44.4],[10.3,43.8],[11.5,42.5],[12.5,41.7],[14.0,40.8],
+      [15.8,38.2],[16.6,38.5],[17.2,40.0],[18.4,40.1],[16.2,41.5],[15.2,42.0],[13.5,43.7],
+      [12.3,45.4],[13.7,45.6],[12.2,46.8],[10.5,46.5],[8.5,46.0],[6.7,45.8]
+    ]},
+    // Sicily
+    { highlight: true, color: '#1b4353', pts: [
+      [12.5,38.0],[15.6,38.2],[15.1,36.7],[13.8,37.1],[12.5,37.6],[12.5,38.0]
+    ]},
+    // Sardinia
+    { highlight: true, color: '#1b4353', pts: [
+      [8.2,41.0],[9.6,41.2],[9.7,39.2],[8.4,39.0],[8.2,41.0]
+    ]},
+    // Germany & Benelux/Alps
+    { highlight: true, color: '#213d5e', pts: [
+      [2.6,51.1],[4.8,52.9],[7.1,53.6],[8.8,54.8],[10.1,54.5],[12.5,54.4],[14.2,53.8],
+      [14.9,51.2],[13.8,50.5],[12.1,50.2],[13.5,48.8],[12.9,47.6],[9.6,47.5],[7.6,47.6],
+      [7.6,49.0],[6.0,49.5],[4.2,49.9],[2.6,51.1]
+    ]},
+    // Scandinavia
+    { highlight: false, color: '#162a45', pts: [
+      [5.5,58.8],[5.2,61.0],[7.0,63.0],[11.0,65.5],[15.0,68.2],[20.0,70.2],[28.0,70.5],
+      [30.0,68.0],[25.0,65.5],[21.5,63.5],[21.5,60.5],[18.5,59.5],[16.0,56.5],[13.0,55.8],
+      [11.0,57.8],[8.5,58.0],[5.5,58.8]
+    ]},
+    // Central & Eastern Europe
+    { highlight: false, color: '#13263e', pts: [
+      [14.2,53.8],[19.0,54.8],[24.0,56.5],[28.0,59.5],[38.0,64.0],[50.0,62.0],[52.0,48.0],
+      [40.0,45.0],[29.0,41.2],[26.0,40.0],[23.5,37.8],[20.0,39.5],[19.0,42.5],[14.0,45.5],
+      [13.5,48.8],[12.1,50.2],[14.9,51.2],[14.2,53.8]
+    ]},
+    // North Africa
+    { highlight: false, color: '#112238', pts: [
+      [-17.0,20.0],[-13.0,27.5],[-9.5,31.0],[-6.0,35.8],[3.0,36.8],[10.5,37.0],[11.5,33.5],
+      [15.0,32.2],[25.0,31.8],[32.5,31.5],[35.0,24.0],[38.0,18.0],[15.0,12.0],[-10.0,14.0],[-17.0,20.0]
+    ]},
+    // Iceland
+    { highlight: false, color: '#162c47', pts: [
+      [-24.0,64.0],[-22.5,66.2],[-14.5,66.2],[-13.5,64.8],[-18.0,63.5],[-24.0,64.0]
+    ]},
+    // Greenland
+    { highlight: false, color: '#162c47', pts: [
+      [-44.0,60.0],[-52.0,66.0],[-58.0,76.0],[-22.0,80.0],[-19.0,71.0],[-35.0,65.0],[-44.0,60.0]
+    ]}
+  ];
+
+  // =========================================================================
+  // 2. Complete 96-Club Dataset (Europe's Top 5 Leagues)
+  // =========================================================================
+  const makeClub = (id, name, country, league, city, stadium, capacity, lat, lng, primaryColor, secondaryColor, slug) => ({
+    id, name, country, league, city, stadium, capacity, lat, lng,
+    primaryColor, secondaryColor,
+    official: `https://www.google.com/search?q=${encodeURIComponent(name + ' official website')}`,
+    instagram: `https://www.instagram.com/explore/tags/${slug}/`,
+    youtube: `https://www.youtube.com/results?search_query=${encodeURIComponent(name + ' official')}`,
+    x: `https://x.com/search?q=${encodeURIComponent(name)}`,
+    hashtags: `#${slug} #${country.replace(/\s+/g, '')} #${league.replace(/\s+/g, '')} #journeyinsoccer #europeanfootball #football`
+  });
+
+  const CLUBS = [
+    // EPL (20)
+    makeClub('epl-ars', 'Arsenal', 'England', 'Premier League', 'London', 'Emirates Stadium', '60,704', 51.5549, -0.1084, '#EF0107', '#FFFFFF', 'arsenal'),
+    makeClub('epl-avl', 'Aston Villa', 'England', 'Premier League', 'Birmingham', 'Villa Park', '42,918', 52.5091, -1.8848, '#670E36', '#95BFE5', 'astonvilla'),
+    makeClub('epl-bou', 'Bournemouth', 'England', 'Premier League', 'Bournemouth', 'Vitality Stadium', '11,307', 50.7352, -1.8383, '#DA291C', '#000000', 'afcbournemouth'),
+    makeClub('epl-bre', 'Brentford', 'England', 'Premier League', 'London', 'Gtech Community Stadium', '17,250', 51.4907, -0.2886, '#E30613', '#FFFFFF', 'brentfordfc'),
+    makeClub('epl-bha', 'Brighton & Hove Albion', 'England', 'Premier League', 'Brighton', 'Amex Stadium', '31,876', 50.8616, -0.0837, '#0057B8', '#FFFFFF', 'bhafc'),
+    makeClub('epl-bur', 'Burnley', 'England', 'Premier League', 'Burnley', 'Turf Moor', '21,944', 53.7890, -2.2302, '#6C1D45', '#99D6EA', 'burnleyfc'),
+    makeClub('epl-che', 'Chelsea', 'England', 'Premier League', 'London', 'Stamford Bridge', '40,173', 51.4817, -0.1909, '#034694', '#FFFFFF', 'chelseafc'),
+    makeClub('epl-cry', 'Crystal Palace', 'England', 'Premier League', 'London', 'Selhurst Park', '25,486', 51.3983, -0.0855, '#1B458F', '#C4122E', 'cpfc'),
+    makeClub('epl-eve', 'Everton', 'England', 'Premier League', 'Liverpool', 'Everton Stadium', '52,888', 53.4280, -3.0029, '#003399', '#FFFFFF', 'everton'),
+    makeClub('epl-ful', 'Fulham', 'England', 'Premier League', 'London', 'Craven Cottage', '25,700', 51.4749, -0.2216, '#FFFFFF', '#000000', 'fulhamfc'),
+    makeClub('epl-lee', 'Leeds United', 'England', 'Premier League', 'Leeds', 'Elland Road', '37,645', 53.7778, -1.5721, '#FFCD00', '#1D428A', 'leedsunited'),
+    makeClub('epl-liv', 'Liverpool', 'England', 'Premier League', 'Liverpool', 'Anfield', '61,276', 53.4308, -2.9608, '#C8102E', '#00B2A9', 'liverpoolfc'),
+    makeClub('epl-mci', 'Manchester City', 'England', 'Premier League', 'Manchester', 'Etihad Stadium', '53,400', 53.4831, -2.2004, '#6CABDD', '#1C2C5B', 'mancity'),
+    makeClub('epl-mun', 'Manchester United', 'England', 'Premier League', 'Manchester', 'Old Trafford', '74,310', 53.4631, -2.2913, '#DA291C', '#FBE122', 'manutd'),
+    makeClub('epl-new', 'Newcastle United', 'England', 'Premier League', 'Newcastle', "St James' Park", '52,257', 54.9756, -1.6217, '#241F20', '#FFFFFF', 'nufc'),
+    makeClub('epl-nfo', 'Nottingham Forest', 'England', 'Premier League', 'Nottingham', 'City Ground', '30,404', 52.9400, -1.1328, '#DD0000', '#FFFFFF', 'nffc'),
+    makeClub('epl-sun', 'Sunderland', 'England', 'Premier League', 'Sunderland', 'Stadium of Light', '49,000', 54.9144, -1.3882, '#EB172B', '#FFFFFF', 'safc'),
+    makeClub('epl-tot', 'Tottenham Hotspur', 'England', 'Premier League', 'London', 'Tottenham Hotspur Stadium', '62,850', 51.6042, -0.0662, '#132257', '#FFFFFF', 'spursofficial'),
+    makeClub('epl-whu', 'West Ham United', 'England', 'Premier League', 'London', 'London Stadium', '62,500', 51.5387, -0.0166, '#7A263A', '#1BB1E7', 'westham'),
+    makeClub('epl-wol', 'Wolverhampton', 'England', 'Premier League', 'Wolverhampton', 'Molineux Stadium', '31,750', 52.5902, -2.1304, '#FDB913', '#231F20', 'wolves'),
+
+    // La Liga (20)
+    makeClub('lal-rma', 'Real Madrid', 'Spain', 'La Liga', 'Madrid', 'Santiago Bernabéu', '81,044', 40.4530, -3.6883, '#FFFFFF', '#FEBE10', 'realmadrid'),
+    makeClub('lal-bar', 'FC Barcelona', 'Spain', 'La Liga', 'Barcelona', 'Spotify Camp Nou', '105,000', 41.3809, 2.1228, '#A50044', '#004D98', 'fcbarcelona'),
+    makeClub('lal-atm', 'Atlético Madrid', 'Spain', 'La Liga', 'Madrid', 'Riyadh Air Metropolitano', '70,460', 40.4362, -3.5995, '#CB3524', '#272E61', 'atleticodemadrid'),
+    makeClub('lal-ath', 'Athletic Club', 'Spain', 'La Liga', 'Bilbao', 'San Mamés', '53,289', 43.2641, -2.9494, '#EE2523', '#FFFFFF', 'athleticclub'),
+    makeClub('lal-rso', 'Real Sociedad', 'Spain', 'La Liga', 'San Sebastián', 'Reale Arena', '39,313', 43.3014, -1.9736, '#0067B1', '#FFFFFF', 'realsociedad'),
+    makeClub('lal-bet', 'Real Betis', 'Spain', 'La Liga', 'Sevilla', 'Benito Villamarín', '60,721', 37.3565, -5.9817, '#00954C', '#FFFFFF', 'realbetisbalompie'),
+    makeClub('lal-sev', 'Sevilla FC', 'Spain', 'La Liga', 'Sevilla', 'Ramón Sánchez-Pizjuán', '43,883', 37.3840, -5.9707, '#F43333', '#FFFFFF', 'sevillafc'),
+    makeClub('lal-vil', 'Villarreal CF', 'Spain', 'La Liga', 'Villarreal', 'Estadio de la Cerámica', '23,008', 39.9441, -0.1035, '#FFE667', '#005187', 'villarrealcf'),
+    makeClub('lal-val', 'Valencia CF', 'Spain', 'La Liga', 'Valencia', 'Mestalla', '49,430', 39.4747, -0.3583, '#FFFFFF', '#FF6600', 'valenciacf'),
+    makeClub('lal-gir', 'Girona FC', 'Spain', 'La Liga', 'Girona', 'Montilivi', '14,624', 41.9614, 2.8286, '#CD2534', '#FFFFFF', 'gironafc'),
+    makeClub('lal-osa', 'CA Osasuna', 'Spain', 'La Liga', 'Pamplona', 'El Sadar', '23,576', 42.7967, -1.6370, '#D91A21', '#0A346F', 'caosasuna'),
+    makeClub('lal-cel', 'Celta Vigo', 'Spain', 'La Liga', 'Vigo', 'Balaídos', '24,870', 42.2118, -8.7397, '#8AC3EE', '#E52A30', 'rccelta'),
+    makeClub('lal-mll', 'RCD Mallorca', 'Spain', 'La Liga', 'Palma', 'Son Moix', '23,142', 39.5900, 2.6301, '#E20613', '#000000', 'rcdmallorca'),
+    makeClub('lal-ray', 'Rayo Vallecano', 'Spain', 'La Liga', 'Madrid', 'Vallecas', '14,708', 40.3919, -3.6589, '#FFFFFF', '#E53027', 'rayovallecano'),
+    makeClub('lal-get', 'Getafe CF', 'Spain', 'La Liga', 'Getafe', 'Coliseum', '16,500', 40.3256, -3.7149, '#005999', '#FFFFFF', 'getafecf'),
+    makeClub('lal-ala', 'Deportivo Alavés', 'Spain', 'La Liga', 'Vitoria-Gasteiz', 'Mendizorrotza', '19,840', 42.8371, -2.6880, '#003A9A', '#FFFFFF', 'deportivoalaves'),
+    makeClub('lal-esp', 'RCD Espanyol', 'Spain', 'La Liga', 'Barcelona', 'RCDE Stadium', '40,000', 41.3479, 2.0757, '#007FC8', '#FFFFFF', 'rcdespanyol'),
+    makeClub('lal-lev', 'Levante UD', 'Spain', 'La Liga', 'Valencia', 'Ciutat de València', '26,354', 39.4947, -0.3642, '#004D98', '#A50044', 'levanteud'),
+    makeClub('lal-elc', 'Elche CF', 'Spain', 'La Liga', 'Elche', 'Martínez Valero', '31,388', 38.2669, -0.6633, '#008C45', '#FFFFFF', 'elchecf'),
+    makeClub('lal-ovi', 'Real Oviedo', 'Spain', 'La Liga', 'Oviedo', 'Carlos Tartiere', '30,500', 43.3608, -5.8703, '#004A99', '#FFFFFF', 'realoviedo'),
+
+    // Serie A (20)
+    makeClub('ser-int', 'Inter Milan', 'Italy', 'Serie A', 'Milan', 'San Siro', '75,817', 45.4781, 9.1240, '#010E80', '#000000', 'inter'),
+    makeClub('ser-acm', 'AC Milan', 'Italy', 'Serie A', 'Milan', 'San Siro', '75,817', 45.4781, 9.1240, '#FB090B', '#000000', 'acmilan'),
+    makeClub('ser-juv', 'Juventus', 'Italy', 'Serie A', 'Turin', 'Allianz Stadium', '41,507', 45.1096, 7.6413, '#000000', '#FFFFFF', 'juventus'),
+    makeClub('ser-nap', 'SSC Napoli', 'Italy', 'Serie A', 'Naples', 'Diego Armando Maradona', '54,726', 40.8279, 14.1930, '#12A0D7', '#FFFFFF', 'officialsscnapoli'),
+    makeClub('ser-rom', 'AS Roma', 'Italy', 'Serie A', 'Rome', 'Stadio Olimpico', '70,634', 41.9341, 12.4547, '#8E1F2F', '#F0BC42', 'officialasroma'),
+    makeClub('ser-laz', 'SS Lazio', 'Italy', 'Serie A', 'Rome', 'Stadio Olimpico', '70,634', 41.9341, 12.4547, '#87D8F7', '#FFFFFF', 'official_sslazio'),
+    makeClub('ser-ata', 'Atalanta', 'Italy', 'Serie A', 'Bergamo', 'Gewiss Stadium', '24,950', 45.7091, 9.6808, '#1E71B8', '#000000', 'atalantabc'),
+    makeClub('ser-fio', 'Fiorentina', 'Italy', 'Serie A', 'Florence', 'Artemio Franchi', '43,147', 43.7808, 11.2826, '#482E92', '#FFFFFF', 'acffiorentina'),
+    makeClub('ser-bol', 'Bologna', 'Italy', 'Serie A', 'Bologna', "Renato Dall'Ara", '38,279', 44.4922, 11.3097, '#1A2F48', '#A21C26', 'bolognafc1909'),
+    makeClub('ser-tor', 'Torino', 'Italy', 'Serie A', 'Turin', 'Olimpico Grande Torino', '28,177', 45.0417, 7.6500, '#8A1E03', '#FFFFFF', 'torinofc1906'),
+    makeClub('ser-udi', 'Udinese', 'Italy', 'Serie A', 'Udine', 'Bluenergy Stadium', '25,132', 46.0815, 13.2001, '#000000', '#FFFFFF', 'udinesecalcio'),
+    makeClub('ser-gen', 'Genoa', 'Italy', 'Serie A', 'Genoa', 'Luigi Ferraris', '36,599', 44.4165, 8.9525, '#AD1919', '#002F6C', 'genoacfc'),
+    makeClub('ser-cag', 'Cagliari', 'Italy', 'Serie A', 'Cagliari', 'Unipol Domus', '16,416', 39.1997, 9.1375, '#002350', '#96152B', 'cagliaricalcio'),
+    makeClub('ser-par', 'Parma', 'Italy', 'Serie A', 'Parma', 'Ennio Tardini', '22,352', 44.7950, 10.3383, '#FFD200', '#003B7B', 'parmacalcio1913'),
+    makeClub('ser-com', 'Como 1907', 'Italy', 'Serie A', 'Como', 'Giuseppe Sinigaglia', '13,602', 45.8136, 9.0725, '#0055A4', '#FFFFFF', 'comofootball'),
+    makeClub('ser-ver', 'Hellas Verona', 'Italy', 'Serie A', 'Verona', 'Marcantonio Bentegodi', '39,211', 45.4353, 10.9686, '#005395', '#FFED00', 'hellasveronafc'),
+    makeClub('ser-lec', 'Lecce', 'Italy', 'Serie A', 'Lecce', 'Via del Mare', '31,533', 40.3653, 18.2089, '#FFD200', '#DA291C', 'uslecce'),
+    makeClub('ser-sas', 'Sassuolo', 'Italy', 'Serie A', 'Sassuolo', 'Mapei Stadium', '21,525', 44.7147, 10.6497, '#00A752', '#000000', 'sassuolocalcio'),
+    makeClub('ser-pis', 'Pisa SC', 'Italy', 'Serie A', 'Pisa', 'Arena Garibaldi', '25,000', 43.7253, 10.3917, '#003399', '#000000', 'pisasportingclub'),
+    makeClub('ser-cre', 'Cremonese', 'Italy', 'Serie A', 'Cremona', 'Giovanni Zini', '16,003', 45.1400, 10.0347, '#C8102E', '#808080', 'uscremonese'),
+
+    // Bundesliga (18)
+    makeClub('bun-fcb', 'Bayern Munich', 'Germany', 'Bundesliga', 'Munich', 'Allianz Arena', '75,024', 48.2188, 11.6247, '#DC052D', '#0066B2', 'fcbayern'),
+    makeClub('bun-bvb', 'Borussia Dortmund', 'Germany', 'Bundesliga', 'Dortmund', 'Signal Iduna Park', '81,365', 51.4926, 7.4519, '#FDE100', '#000000', 'bvb09'),
+    makeClub('bun-b04', 'Bayer Leverkusen', 'Germany', 'Bundesliga', 'Leverkusen', 'BayArena', '30,210', 51.0382, 7.0022, '#E32221', '#000000', 'bayer04fussball'),
+    makeClub('bun-rbl', 'RB Leipzig', 'Germany', 'Bundesliga', 'Leipzig', 'Red Bull Arena', '47,069', 51.3458, 12.3482, '#DD0741', '#FFFFFF', 'rbleipzig'),
+    makeClub('bun-vfb', 'VfB Stuttgart', 'Germany', 'Bundesliga', 'Stuttgart', 'MHPArena', '60,058', 48.7923, 9.2321, '#E32219', '#FFFFFF', 'vfb'),
+    makeClub('bun-sge', 'Eintracht Frankfurt', 'Germany', 'Bundesliga', 'Frankfurt', 'Deutsche Bank Park', '58,000', 50.0686, 8.6455, '#E1000F', '#000000', 'eintrachtfrankfurt'),
+    makeClub('bun-scf', 'SC Freiburg', 'Germany', 'Bundesliga', 'Freiburg', 'Europa-Park Stadion', '34,700', 48.0211, 7.8297, '#E30613', '#000000', 'scfreiburg'),
+    makeClub('bun-wob', 'VfL Wolfsburg', 'Germany', 'Bundesliga', 'Wolfsburg', 'Volkswagen Arena', '28,917', 52.4326, 10.8039, '#65B32E', '#FFFFFF', 'vflwolfsburg'),
+    makeClub('bun-bmg', 'Borussia Mönchengladbach', 'Germany', 'Bundesliga', 'Mönchengladbach', 'Borussia-Park', '54,042', 51.1746, 6.3855, '#000000', '#13934B', 'borussia'),
+    makeClub('bun-svw', 'Werder Bremen', 'Germany', 'Bundesliga', 'Bremen', 'Weserstadion', '42,100', 53.0664, 8.8376, '#1D9053', '#FFFFFF', 'werderbremen'),
+    makeClub('bun-tsg', 'TSG Hoffenheim', 'Germany', 'Bundesliga', 'Sinsheim', 'PreZero Arena', '30,150', 49.2380, 8.8876, '#1961B5', '#FFFFFF', 'tsghoffenheim'),
+    makeClub('bun-m05', 'Mainz 05', 'Germany', 'Bundesliga', 'Mainz', 'Mewa Arena', '33,305', 49.9840, 8.2242, '#C3141E', '#FFFFFF', '1fsvmainz05'),
+    makeClub('bun-fca', 'FC Augsburg', 'Germany', 'Bundesliga', 'Augsburg', 'WWK Arena', '30,660', 48.3231, 10.8861, '#BA3733', '#46714D', 'fcaugsburg1907'),
+    makeClub('bun-fcu', 'Union Berlin', 'Germany', 'Bundesliga', 'Berlin', 'Alte Försterei', '22,012', 52.4573, 13.5681, '#EB1923', '#FFFFFF', '1fcunion'),
+    makeClub('bun-fcs', 'FC St. Pauli', 'Germany', 'Bundesliga', 'Hamburg', 'Millerntor-Stadion', '29,546', 53.5546, 9.9677, '#624839', '#FFFFFF', 'fcstpauli'),
+    makeClub('bun-koe', '1. FC Köln', 'Germany', 'Bundesliga', 'Cologne', 'RheinEnergieStadion', '50,000', 50.9335, 6.8750, '#ED1C24', '#FFFFFF', 'fckoeln'),
+    makeClub('bun-hsv', 'Hamburger SV', 'Germany', 'Bundesliga', 'Hamburg', 'Volksparkstadion', '57,000', 53.5872, 9.8986, '#0A3F86', '#FFFFFF', 'hsv'),
+    makeClub('bun-hei', '1. FC Heidenheim', 'Germany', 'Bundesliga', 'Heidenheim', 'Voith-Arena', '15,000', 48.6685, 10.1394, '#E2001A', '#003876', 'fch_1846'),
+
+    // Ligue 1 (18)
+    makeClub('l1-psg', 'Paris Saint-Germain', 'France', 'Ligue 1', 'Paris', 'Parc des Princes', '47,929', 48.8414, 2.2530, '#004170', '#DA291C', 'psg'),
+    makeClub('l1-om', 'Olympique Marseille', 'France', 'Ligue 1', 'Marseille', 'Orange Vélodrome', '67,394', 43.2698, 5.3959, '#2FAEE0', '#FFFFFF', 'olympiquedemarseille'),
+    makeClub('l1-asm', 'AS Monaco', 'France', 'Ligue 1', 'Monaco', 'Stade Louis II', '16,360', 43.7276, 7.4156, '#E51B22', '#FFFFFF', 'asmonaco'),
+    makeClub('l1-ol', 'Olympique Lyonnais', 'France', 'Ligue 1', 'Lyon', 'Groupama Stadium', '59,186', 45.7653, 4.9820, '#14387F', '#DA291C', 'ol'),
+    makeClub('l1-lil', 'Lille OSC', 'France', 'Ligue 1', 'Lille', 'Decathlon Arena', '50,186', 50.6119, 3.1305, '#E01E13', '#233057', 'losclive'),
+    makeClub('l1-nic', 'OGC Nice', 'France', 'Ligue 1', 'Nice', 'Allianz Riviera', '36,178', 43.7051, 7.1926, '#CC0000', '#000000', 'ogcnice'),
+    makeClub('l1-ren', 'Stade Rennais', 'France', 'Ligue 1', 'Rennes', 'Roazhon Park', '29,778', 48.1075, -1.7128, '#E11A22', '#000000', 'staderennaisfc'),
+    makeClub('l1-len', 'RC Lens', 'France', 'Ligue 1', 'Lens', 'Stade Bollaert-Delelis', '38,223', 50.4329, 2.8150, '#EC1C24', '#FFED00', 'rclens'),
+    makeClub('l1-bre', 'Stade Brestois', 'France', 'Ligue 1', 'Brest', 'Francis-Le Blé', '15,220', 48.4029, -4.4617, '#E30613', '#FFFFFF', 'stadebrestois29'),
+    makeClub('l1-str', 'RC Strasbourg', 'France', 'Ligue 1', 'Strasbourg', 'Stade de la Meinau', '26,109', 48.5600, 7.7550, '#009FE3', '#FFFFFF', 'rcsa'),
+    makeClub('l1-tou', 'Toulouse FC', 'France', 'Ligue 1', 'Toulouse', 'Stadium de Toulouse', '33,150', 43.5831, 1.4341, '#4E2A84', '#FFFFFF', 'toulousefc'),
+    makeClub('l1-fcn', 'FC Nantes', 'France', 'Ligue 1', 'Nantes', 'Stade de la Beaujoire', '35,322', 47.2560, -1.5247, '#FFED00', '#008B45', 'fcnantes'),
+    makeClub('l1-aux', 'AJ Auxerre', 'France', 'Ligue 1', 'Auxerre', "Stade de l'Abbé-Deschamps", '18,541', 47.7868, 3.5886, '#0055A4', '#FFFFFF', 'aja'),
+    makeClub('l1-sco', 'Angers SCO', 'France', 'Ligue 1', 'Angers', 'Raymond Kopa', '19,800', 47.4605, -0.5308, '#000000', '#FFFFFF', 'angerssco'),
+    makeClub('l1-hac', 'Le Havre AC', 'France', 'Ligue 1', 'Le Havre', 'Stade Océane', '25,178', 49.4989, 0.1695, '#002D62', '#87CEEB', 'hac_foot'),
+    makeClub('l1-lfc', 'FC Lorient', 'France', 'Ligue 1', 'Lorient', 'Stade du Moustoir', '18,110', 47.7486, -3.3694, '#F56600', '#000000', 'fclorient'),
+    makeClub('l1-pfc', 'Paris FC', 'France', 'Ligue 1', 'Paris', 'Stade Charléty', '19,151', 48.8186, 2.3464, '#003B7B', '#FFFFFF', 'parisfc'),
+    makeClub('l1-met', 'FC Metz', 'France', 'Ligue 1', 'Metz', 'Saint-Symphorien', '28,786', 49.1097, 6.1594, '#8A1538', '#FFFFFF', 'fcmetz')
+  ];
+
+  // =========================================================================
+  // 3. State & Dynamic Pin Spreading (Up to 100.0x Zoom)
+  // =========================================================================
+  const MIN_ZOOM = 0.95;
+  const MAX_ZOOM = 100.0;
+  let selectedCountry = 'All';
+  let searchQuery = '';
+  let selectedClub = null;
+  let hoveredClub = null;
+
+  function computeSpreadCoords(clubs) {
+    const used = [];
+    clubs.forEach(club => {
+      let adjLat = club.lat;
+      let adjLng = club.lng;
+      let overlap = 0;
+      for (const prev of used) {
+        if (Math.hypot(adjLat - prev.lat, adjLng - prev.lng) < 0.28) overlap++;
+      }
+      if (overlap > 0) {
+        const angle = overlap * 1.38;
+        const spread = 0.18 + Math.floor(overlap / 5) * 0.1;
+        club.spreadLat = Math.sin(angle) * spread;
+        club.spreadLng = Math.cos(angle) * spread * 1.35;
+        adjLat += club.spreadLat;
+        adjLng += club.spreadLng;
+      } else {
+        club.spreadLat = 0;
+        club.spreadLng = 0;
+      }
+      club.dispLat = adjLat;
+      club.dispLng = adjLng;
+      used.push({ lat: adjLat, lng: adjLng });
+    });
+  }
+  computeSpreadCoords(CLUBS);
+
+  function getDynamicCoords(club, currentZoom) {
+    let factor = 0.65;
+    if (currentZoom > 1.85 && currentZoom <= 25.0) {
+      factor = 0.65 + (currentZoom - 1.85) * 0.11;
+    } else if (currentZoom > 25.0) {
+      factor = 3.2 + Math.sqrt(currentZoom - 25.0) * 0.36;
+    }
+    factor = Math.min(6.4, factor);
+    return {
+      lat: club.lat + (club.spreadLat || 0) * factor,
+      lng: club.lng + (club.spreadLng || 0) * factor
+    };
+  }
+
+  // Camera state
+  let rotLat = 47.0;
+  let rotLng = 4.5;
+  let zoom = 1.9;
+  let targetLat = 47.0;
+  let targetLng = 4.5;
+  let targetZoom = 1.9;
+  let isFlying = false;
+
+  // Drag, inertia & two-finger touch pinch state
+  let isDragging = false;
+  let pointerDownX = 0;
+  let pointerDownY = 0;
+  let lastX = 0;
+  let lastY = 0;
+  let velLat = 0;
+  let velLng = 0;
+  const activePointers = new Map();
+  let lastPinchDist = null;
+
+  const COUNTRY_PRESETS = {
+    All:     { label: '전체',               lat: 47.0, lng: 4.5,  zoom: 1.9 },
+    England: { label: '영국 / EPL',         lat: 52.8, lng: -1.6, zoom: 4.2 },
+    Spain:   { label: '스페인 / La Liga',   lat: 40.3, lng: -3.5, zoom: 3.9 },
+    Italy:   { label: '이탈리아 / Serie A', lat: 42.9, lng: 12.2, zoom: 3.9 },
+    Germany: { label: '독일 / Bundesliga',  lat: 50.8, lng: 9.8,  zoom: 4.1 },
+    France:  { label: '프랑스 / Ligue 1',   lat: 46.8, lng: 2.3,  zoom: 3.8 }
+  };
+
+  function getFilteredClubs() {
+    const q = searchQuery.trim().toLowerCase();
+    return CLUBS.filter(c => {
+      if (selectedCountry !== 'All' && c.country !== selectedCountry) return false;
+      if (!q) return true;
+      return (
+        c.name.toLowerCase().includes(q) ||
+        c.city.toLowerCase().includes(q) ||
+        c.stadium.toLowerCase().includes(q) ||
+        c.country.toLowerCase().includes(q)
+      );
+    });
+  }
+
+  // =========================================================================
+  // 4. UI Elements & Safe Early Rendering
+  // =========================================================================
+  const filterBar = document.getElementById('filter-bar');
+  const clubListEl = document.getElementById('club-list');
+  const countBadgeEl = document.getElementById('count-badge');
+  const searchInput = document.getElementById('search-input');
+  const sidebarEl = document.getElementById('sidebar');
+  const sidebarOpenBtn = document.getElementById('sidebar-open-btn');
+  const drawerEl = document.getElementById('right-drawer');
+  const backdropEl = document.getElementById('drawer-backdrop');
+  const toastEl = document.getElementById('toast');
+  const tooltipEl = document.getElementById('tooltip');
+  const zoomBadgeEl = document.getElementById('zoom-badge');
+
+  function flyTo(lat, lng, z) {
+    targetLat = Math.max(-75, Math.min(75, lat));
+    targetLng = lng;
+    targetZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z));
+    velLat = 0;
+    velLng = 0;
+    isFlying = true;
+  }
+
+  function renderFilterBar() {
+    if (!filterBar) return;
+    filterBar.innerHTML = '';
+    Object.entries(COUNTRY_PRESETS).forEach(([key, preset]) => {
+      const count = key === 'All' ? CLUBS.length : CLUBS.filter(c => c.country === key).length;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `filter-btn ${selectedCountry === key ? 'active' : ''}`;
+      btn.textContent = `${preset.label} (${count})`;
+      btn.addEventListener('click', () => {
+        selectedCountry = key;
+        renderFilterBar();
+        renderClubList();
+        flyTo(preset.lat, preset.lng, preset.zoom);
+      });
+      filterBar.appendChild(btn);
+    });
+  }
+
+  function renderClubList() {
+    if (!clubListEl) return;
+    const filtered = getFilteredClubs();
+    if (countBadgeEl) countBadgeEl.textContent = filtered.length;
+    clubListEl.innerHTML = '';
+
+    if (filtered.length === 0) {
+      const empty = document.createElement('div');
+      empty.style.cssText = 'padding:20px;text-align:center;color:#94a3b8;font-size:12.5px;';
+      empty.textContent = '검색 결과가 없습니다.';
+      clubListEl.appendChild(empty);
+      return;
+    }
+
+    filtered.forEach(club => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `club-item ${selectedClub && selectedClub.id === club.id ? 'active' : ''}`;
+      btn.innerHTML = `
+        <span class="club-dot" style="background:${club.primaryColor};border-color:${club.secondaryColor};"></span>
+        <div class="club-meta">
+          <div class="club-name">${club.name}</div>
+          <div class="club-sub">${club.city} · ${club.stadium}</div>
+        </div>
+      `;
+      btn.addEventListener('click', () => selectClub(club));
+      clubListEl.appendChild(btn);
+    });
+  }
+
+  function selectClub(club) {
+    selectedClub = club;
+    flyTo(club.dispLat, club.dispLng, Math.max(zoom, 6.2));
+    renderClubList();
+
+    document.getElementById('drawer-accent').style.background =
+      `linear-gradient(90deg, ${club.primaryColor}, ${club.secondaryColor})`;
+    const badge = document.getElementById('drawer-badge');
+    badge.style.background = `radial-gradient(circle at 35% 30%, ${club.primaryColor}, ${club.secondaryColor})`;
+    badge.style.borderColor = club.secondaryColor;
+
+    document.getElementById('drawer-name').textContent = club.name;
+    document.getElementById('drawer-league').textContent = `${club.league} · ${club.country}`;
+    document.getElementById('info-stadium').textContent = club.stadium;
+    document.getElementById('info-capacity').textContent = `${club.capacity}명`;
+    document.getElementById('info-city').textContent = club.city;
+    document.getElementById('info-country').textContent = `${club.country} (${club.league})`;
+    document.getElementById('stadium-3d-label').textContent = `${club.stadium} · 3D 미니 뷰`;
+
+    document.getElementById('link-official').href = club.official;
+    document.getElementById('link-ig').href = club.instagram;
+    document.getElementById('link-yt').href = club.youtube;
+    document.getElementById('link-x').href = club.x;
+    document.getElementById('hashtag-text').textContent = club.hashtags;
+
+    drawerEl.classList.add('open');
+    drawerEl.setAttribute('aria-hidden', 'false');
+    backdropEl.classList.add('open');
+    requestAnimationFrame(() => drawMiniStadium());
+  }
+
+  function closeDrawer() {
+    drawerEl.classList.remove('open');
+    drawerEl.setAttribute('aria-hidden', 'true');
+    backdropEl.classList.remove('open');
+  }
+
+  document.getElementById('drawer-close').addEventListener('click', closeDrawer);
+  backdropEl.addEventListener('click', closeDrawer);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeDrawer();
+  });
+
+  searchInput.addEventListener('input', (e) => {
+    searchQuery = e.target.value;
+    renderClubList();
+  });
+
+  document.getElementById('sidebar-close-btn').addEventListener('click', () => {
+    sidebarEl.classList.add('collapsed');
+    sidebarOpenBtn.classList.add('visible');
+  });
+  sidebarOpenBtn.addEventListener('click', () => {
+    sidebarEl.classList.remove('collapsed');
+    sidebarOpenBtn.classList.remove('visible');
+  });
+
+  document.getElementById('zoom-in').addEventListener('click', () => {
+    isFlying = false;
+    const step = zoom >= 40 ? 1.18 : zoom >= 16 ? 1.25 : 1.35;
+    zoom = Math.min(MAX_ZOOM, zoom * step);
+    targetZoom = zoom;
+  });
+  document.getElementById('zoom-out').addEventListener('click', () => {
+    isFlying = false;
+    const step = zoom >= 40 ? 0.85 : zoom >= 16 ? 0.8 : 0.74;
+    zoom = Math.max(MIN_ZOOM, zoom * step);
+    targetZoom = zoom;
+  });
+  document.getElementById('zoom-reset').addEventListener('click', () => {
+    const p = COUNTRY_PRESETS[selectedCountry] || COUNTRY_PRESETS.All;
+    flyTo(p.lat, p.lng, p.zoom);
+  });
+
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    setTimeout(() => toastEl.classList.remove('show'), 2200);
+  }
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+      showToast('해시태그가 복사되었습니다!');
+    } catch {
+      showToast('복사에 실패했습니다. 직접 선택해 주세요.');
+    }
+    document.body.removeChild(ta);
+  }
+  document.getElementById('copy-hashtags').addEventListener('click', () => {
+    const text = document.getElementById('hashtag-text').textContent;
+    fallbackCopy(text);
+  });
+
+  // Render UI immediately before any canvas initialization
+  renderFilterBar();
+  renderClubList();
+
+  // =========================================================================
+  // 5. Native 2D Canvas Orthographic 3D Globe + Mini Stadium Viewer
+  // =========================================================================
+  let drawMiniStadium = () => {};
+
+  try {
+    const globeCanvas = document.getElementById('globe-canvas');
+    const gCtx = globeCanvas.getContext('2d');
+    const stadiumCanvas = document.getElementById('stadium-canvas');
+    const sCtx = stadiumCanvas.getContext('2d');
+
+    const STARS = Array.from({ length: 140 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: Math.random() * 1.4 + 0.3,
+      a: Math.random() * 0.65 + 0.25
+    }));
+
+    let viewW = window.innerWidth;
+    let viewH = window.innerHeight;
+    let screenPins = [];
+    let stadiumAngle = 0.55;
+
+    function resizeGlobe() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      viewW = window.innerWidth;
+      viewH = window.innerHeight;
+      globeCanvas.width = Math.floor(viewW * dpr);
+      globeCanvas.height = Math.floor(viewH * dpr);
+      gCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeGlobe);
+    resizeGlobe();
+
+    const DEG = Math.PI / 180;
+    function project(lat, lng, cx, cy, r) {
+      const phi = lat * DEG;
+      const lam = lng * DEG;
+      const phi0 = rotLat * DEG;
+      const lam0 = rotLng * DEG;
+      const dLam = lam - lam0;
+      const cosC = Math.sin(phi0) * Math.sin(phi) + Math.cos(phi0) * Math.cos(phi) * Math.cos(dLam);
+      const x = cx + r * Math.cos(phi) * Math.sin(dLam);
+      const y = cy - r * (Math.cos(phi0) * Math.sin(phi) - Math.sin(phi0) * Math.cos(phi) * Math.cos(dLam));
+      return { x, y, z: cosC, visible: cosC >= 0 };
+    }
+
+    function drawGlobe(time) {
+      gCtx.clearRect(0, 0, viewW, viewH);
+
+      // Subtle starfield background
+      for (const s of STARS) {
+        gCtx.fillStyle = `rgba(226, 232, 240, ${s.a})`;
+        gCtx.beginPath();
+        gCtx.arc(s.x * viewW, s.y * viewH, s.r, 0, Math.PI * 2);
+        gCtx.fill();
+      }
+
+      const cx = viewW * (viewW > 820 && !sidebarEl.classList.contains('collapsed') ? 0.56 : 0.5);
+      const cy = viewH * 0.52;
+      const baseR = Math.min(viewW, viewH) * 0.38;
+      const r = baseR * zoom;
+
+      // Atmosphere glow
+      const halo = gCtx.createRadialGradient(cx, cy, r * 0.85, cx, cy, r * 1.18);
+      halo.addColorStop(0, 'rgba(56, 189, 248, 0.18)');
+      halo.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      gCtx.fillStyle = halo;
+      gCtx.beginPath();
+      gCtx.arc(cx, cy, r * 1.18, 0, Math.PI * 2);
+      gCtx.fill();
+
+      // Ocean sphere
+      const ocean = gCtx.createRadialGradient(cx - r * 0.25, cy - r * 0.25, r * 0.08, cx, cy, r);
+      ocean.addColorStop(0, '#0f2f57');
+      ocean.addColorStop(0.65, '#071a33');
+      ocean.addColorStop(1, '#020b18');
+      gCtx.fillStyle = ocean;
+      gCtx.beginPath();
+      gCtx.arc(cx, cy, r, 0, Math.PI * 2);
+      gCtx.fill();
+
+      gCtx.save();
+      gCtx.beginPath();
+      gCtx.arc(cx, cy, r, 0, Math.PI * 2);
+      gCtx.clip();
+
+      // Subtle latitude/longitude graticule
+      gCtx.strokeStyle = 'rgba(148, 163, 184, 0.11)';
+      gCtx.lineWidth = 1;
+      for (let lat = -60; lat <= 75; lat += 15) {
+        gCtx.beginPath();
+        let started = false;
+        for (let lng = -180; lng <= 180; lng += 5) {
+          const p = project(lat, lng, cx, cy, r);
+          if (p.visible) {
+            if (!started) { gCtx.moveTo(p.x, p.y); started = true; }
+            else gCtx.lineTo(p.x, p.y);
+          } else { started = false; }
+        }
+        gCtx.stroke();
+      }
+      for (let lng = -180; lng < 180; lng += 15) {
+        gCtx.beginPath();
+        let started = false;
+        for (let lat = -75; lat <= 75; lat += 5) {
+          const p = project(lat, lng, cx, cy, r);
+          if (p.visible) {
+            if (!started) { gCtx.moveTo(p.x, p.y); started = true; }
+            else gCtx.lineTo(p.x, p.y);
+          } else { started = false; }
+        }
+        gCtx.stroke();
+      }
+
+      // Draw inline continent & European island polygons
+      for (const poly of LAND_POLYGONS) {
+        gCtx.beginPath();
+        let started = false;
+        let anyVisible = false;
+        for (const pt of poly.pts) {
+          const p = project(pt[1], pt[0], cx, cy, r);
+          if (p.z > -0.15) {
+            if (!started) { gCtx.moveTo(p.x, p.y); started = true; }
+            else gCtx.lineTo(p.x, p.y);
+            if (p.visible) anyVisible = true;
+          }
+        }
+        if (!anyVisible || !started) continue;
+        gCtx.closePath();
+        gCtx.fillStyle = poly.color;
+        gCtx.fill();
+        gCtx.strokeStyle = poly.highlight ? 'rgba(56, 189, 248, 0.5)' : 'rgba(148, 163, 184, 0.28)';
+        gCtx.lineWidth = poly.highlight ? 1.25 : 0.9;
+        gCtx.stroke();
+      }
+
+      gCtx.restore();
+
+      // Sphere outer rim
+      gCtx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+      gCtx.lineWidth = 1.5;
+      gCtx.beginPath();
+      gCtx.arc(cx, cy, r, 0, Math.PI * 2);
+      gCtx.stroke();
+
+      // Draw sleek simple circular club pins + collision-free pill labels
+      const filtered = getFilteredClubs();
+      screenPins = [];
+      const pinScale = Math.max(0.85, Math.min(1.65, 0.8 + Math.sqrt(Math.min(zoom, 48)) * 0.12));
+      const labelCandidates = [];
+
+      for (const club of filtered) {
+        const dCoord = getDynamicCoords(club, zoom);
+        const p = project(dCoord.lat, dCoord.lng, cx, cy, r);
+        if (!p.visible || p.z < 0.08) continue;
+
+        const isSelected = selectedClub && selectedClub.id === club.id;
+        const isHovered = hoveredClub && hoveredClub.id === club.id;
+        const radius = (isSelected ? 8.2 : isHovered ? 7.2 : 5.2) * pinScale;
+
+        // Subtle glow ring on hover or selection
+        if (isSelected || isHovered) {
+          const pulse = 1 + 0.28 * Math.sin(time * 0.006);
+          gCtx.beginPath();
+          gCtx.arc(p.x, p.y, radius * 1.7 * pulse, 0, Math.PI * 2);
+          gCtx.strokeStyle = isSelected ? 'rgba(52, 211, 153, 0.9)' : 'rgba(56, 189, 248, 0.8)';
+          gCtx.lineWidth = 2;
+          gCtx.stroke();
+
+          gCtx.beginPath();
+          gCtx.arc(p.x, p.y, radius * 1.35, 0, Math.PI * 2);
+          gCtx.fillStyle = isSelected ? 'rgba(52, 211, 153, 0.22)' : 'rgba(56, 189, 248, 0.18)';
+          gCtx.fill();
+        }
+
+        // Clean circular dot using club primary/secondary color
+        gCtx.beginPath();
+        gCtx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+        gCtx.fillStyle = club.primaryColor;
+        gCtx.fill();
+        gCtx.lineWidth = isSelected ? 2.4 : isHovered ? 2.0 : 1.5;
+        gCtx.strokeStyle = isSelected ? '#34d399' : isHovered ? '#38bdf8' : (club.secondaryColor || '#f8fafc');
+        gCtx.stroke();
+
+        // Crisp inner highlight dot for sleek depth
+        gCtx.beginPath();
+        gCtx.arc(p.x - radius * 0.28, p.y - radius * 0.28, radius * 0.22, 0, Math.PI * 2);
+        gCtx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+        gCtx.fill();
+
+        screenPins.push({ x: p.x, y: p.y, r: Math.max(radius + 6, 13), club });
+
+        if (isSelected || isHovered || zoom >= 3.2) {
+          labelCandidates.push({
+            x: p.x,
+            y: p.y,
+            radius,
+            club,
+            priority: isSelected ? 3 : isHovered ? 2 : 1
+          });
+        }
+      }
+
+      labelCandidates.sort((a, b) => b.priority - a.priority);
+      const placedBoxes = [];
+      gCtx.font = zoom >= 40.0
+        ? '700 12.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+        : zoom >= 16.0
+          ? '700 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+          : zoom >= 6.0
+            ? '700 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+            : '700 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      gCtx.textBaseline = 'middle';
+
+      for (const item of labelCandidates) {
+        const label = item.club.name;
+        const textW = gCtx.measureText(label).width;
+        const padX = zoom >= 40.0 ? 9 : zoom >= 16.0 ? 8 : 6;
+        const boxW = textW + padX * 2;
+        const boxH = zoom >= 40.0 ? 24 : zoom >= 16.0 ? 22 : 19;
+        const bx = item.x + item.radius + 6;
+        const by = item.y - boxH / 2;
+
+        if (bx + boxW > viewW - 8 || by < 64 || by + boxH > viewH - 56) continue;
+
+        const collides = item.priority < 2 && placedBoxes.some(
+          b => !(bx + boxW + 4 < b.x || bx > b.x + b.w + 4 || by + boxH + 3 < b.y || by > b.y + b.h + 3)
+        );
+        if (collides) continue;
+
+        placedBoxes.push({ x: bx, y: by, w: boxW, h: boxH });
+
+        const isSelected = item.priority === 3;
+        const isHovered = item.priority === 2;
+        gCtx.fillStyle = isSelected ? 'rgba(6, 78, 59, 0.95)' : isHovered ? 'rgba(12, 74, 110, 0.95)' : 'rgba(6, 12, 24, 0.88)';
+        gCtx.strokeStyle = isSelected ? 'rgba(52, 211, 153, 0.95)' : isHovered ? 'rgba(56, 189, 248, 0.9)' : 'rgba(255, 255, 255, 0.24)';
+        gCtx.lineWidth = isSelected || isHovered ? 1.5 : 1;
+
+        const rr = 6;
+        gCtx.beginPath();
+        gCtx.moveTo(bx + rr, by);
+        gCtx.lineTo(bx + boxW - rr, by);
+        gCtx.quadraticCurveTo(bx + boxW, by, bx + boxW, by + rr);
+        gCtx.lineTo(bx + boxW, by + boxH - rr);
+        gCtx.quadraticCurveTo(bx + boxW, by + boxH, bx + boxW - rr, by + boxH);
+        gCtx.lineTo(bx + rr, by + boxH);
+        gCtx.quadraticCurveTo(bx, by + boxH, bx, by + boxH - rr);
+        gCtx.lineTo(bx, by + rr);
+        gCtx.quadraticCurveTo(bx, by, bx + rr, by);
+        gCtx.closePath();
+        gCtx.fill();
+        gCtx.stroke();
+
+        gCtx.fillStyle = '#f8fafc';
+        gCtx.fillText(label, bx + padX, by + boxH / 2 + 0.5);
+      }
+
+      if (zoomBadgeEl) {
+        zoomBadgeEl.textContent = `${zoom >= 100 ? zoom.toFixed(0) : zoom.toFixed(1)}x`;
+      }
+    }
+
+    function updateCamera() {
+      if (isFlying) {
+        const ease = 0.085;
+        rotLat += (targetLat - rotLat) * ease;
+        rotLng += (targetLng - rotLng) * ease;
+        zoom += (targetZoom - zoom) * ease;
+        if (Math.abs(targetLat - rotLat) < 0.05 && Math.abs(targetLng - rotLng) < 0.05 && Math.abs(targetZoom - zoom) < 0.01) {
+          isFlying = false;
+        }
+      } else if (!isDragging) {
+        rotLat = Math.max(-75, Math.min(75, rotLat + velLat));
+        rotLng += velLng;
+        velLat *= 0.92;
+        velLng *= 0.92;
+      }
+    }
+
+    function findPinAt(x, y) {
+      for (let i = screenPins.length - 1; i >= 0; i--) {
+        const p = screenPins[i];
+        if (Math.hypot(x - p.x, y - p.y) <= p.r) return p;
+      }
+      return null;
+    }
+
+    globeCanvas.addEventListener('pointerdown', (e) => {
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 2) {
+        const pts = Array.from(activePointers.values());
+        lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        isDragging = false;
+        isFlying = false;
+        return;
+      }
+      isDragging = true;
+      isFlying = false;
+      pointerDownX = e.clientX;
+      pointerDownY = e.clientY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      velLat = 0;
+      velLng = 0;
+      globeCanvas.setPointerCapture(e.pointerId);
+    });
+
+    globeCanvas.addEventListener('pointermove', (e) => {
+      if (activePointers.has(e.pointerId)) {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+      if (activePointers.size === 2) {
+        const pts = Array.from(activePointers.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (lastPinchDist && dist > 0) {
+          const rawScale = dist / lastPinchDist;
+          const damp = zoom >= 40 ? 0.65 : zoom >= 16 ? 0.82 : 1.0;
+          const smoothScale = 1 + (rawScale - 1) * damp;
+          zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom * smoothScale));
+          targetZoom = zoom;
+        }
+        lastPinchDist = dist;
+        tooltipEl.style.display = 'none';
+        return;
+      }
+
+      if (isDragging) {
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        const sensitivity = 0.28 / Math.max(0.75, Math.pow(zoom, 0.92));
+        rotLng -= dx * sensitivity;
+        rotLat = Math.max(-75, Math.min(75, rotLat + dy * sensitivity));
+        velLng = -dx * sensitivity * 0.6;
+        velLat = dy * sensitivity * 0.6;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        tooltipEl.style.display = 'none';
+        return;
+      }
+
+      const hit = findPinAt(e.clientX, e.clientY);
+      hoveredClub = hit ? hit.club : null;
+      if (hit) {
+        globeCanvas.style.cursor = 'pointer';
+        tooltipEl.textContent = `${hit.club.name} · ${hit.club.city}`;
+        tooltipEl.style.left = `${hit.x}px`;
+        tooltipEl.style.top = `${hit.y}px`;
+        tooltipEl.style.display = 'block';
+      } else {
+        globeCanvas.style.cursor = 'grab';
+        tooltipEl.style.display = 'none';
+      }
+    });
+
+    function handlePointerEnd(e) {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) lastPinchDist = null;
+      if (!isDragging) return;
+      isDragging = false;
+      const moved = Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY);
+      if (moved < 6) {
+        const hit = findPinAt(e.clientX, e.clientY);
+        if (hit) selectClub(hit.club);
+      }
+    }
+    globeCanvas.addEventListener('pointerup', handlePointerEnd);
+    globeCanvas.addEventListener('pointercancel', handlePointerEnd);
+
+    globeCanvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      isFlying = false;
+      const step = zoom >= 40 ? 1.07 : zoom >= 16 ? 1.10 : 1.14;
+      const factor = e.deltaY < 0 ? step : (1 / step);
+      zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom * factor));
+      targetZoom = zoom;
+    }, { passive: false });
+
+    drawMiniStadium = function () {
+      const rect = stadiumCanvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.floor(rect.width);
+      const h = Math.floor(rect.height);
+      if (stadiumCanvas.width !== w * dpr || stadiumCanvas.height !== h * dpr) {
+        stadiumCanvas.width = w * dpr;
+        stadiumCanvas.height = h * dpr;
+        sCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      sCtx.clearRect(0, 0, w, h);
+      const cx = w / 2;
+      const cy = h / 2 + 12;
+      const primary = selectedClub ? selectedClub.primaryColor : '#10b981';
+      const secondary = selectedClub ? selectedClub.secondaryColor : '#ffffff';
+
+      const iso = (x, y, z) => {
+        const ca = Math.cos(stadiumAngle);
+        const sa = Math.sin(stadiumAngle);
+        const rx = x * ca - z * sa;
+        const rz = x * sa + z * ca;
+        return { x: cx + rx, y: cy + rz * 0.42 - y * 0.88 };
+      };
+
+      const drawEllipseRing = (rx, rz, y, fill, stroke, lineW = 1.5) => {
+        sCtx.beginPath();
+        for (let i = 0; i <= 48; i++) {
+          const a = (i / 48) * Math.PI * 2;
+          const p = iso(Math.cos(a) * rx, y, Math.sin(a) * rz);
+          if (i === 0) sCtx.moveTo(p.x, p.y);
+          else sCtx.lineTo(p.x, p.y);
+        }
+        sCtx.closePath();
+        if (fill) { sCtx.fillStyle = fill; sCtx.fill(); }
+        if (stroke) { sCtx.strokeStyle = stroke; sCtx.lineWidth = lineW; sCtx.stroke(); }
+      };
+
+      drawEllipseRing(116, 86, 0, 'rgba(0,0,0,0.45)', null);
+      drawEllipseRing(104, 76, 4, '#1e293b', 'rgba(255,255,255,0.2)', 1);
+      drawEllipseRing(98, 70, 18, primary, 'rgba(255,255,255,0.35)', 1.5);
+      drawEllipseRing(106, 77, 36, 'rgba(15, 23, 42, 0.88)', secondary, 2.2);
+      drawEllipseRing(68, 46, 12, '#0b3b24', 'rgba(255,255,255,0.18)', 1);
+
+      const p1 = iso(-48, 12.5, -30);
+      const p2 = iso(48, 12.5, -30);
+      const p3 = iso(48, 12.5, 30);
+      const p4 = iso(-48, 12.5, 30);
+      sCtx.beginPath();
+      sCtx.moveTo(p1.x, p1.y); sCtx.lineTo(p2.x, p2.y);
+      sCtx.lineTo(p3.x, p3.y); sCtx.lineTo(p4.x, p4.y);
+      sCtx.closePath();
+      sCtx.fillStyle = '#15803d';
+      sCtx.fill();
+      sCtx.strokeStyle = 'rgba(255,255,255,0.85)';
+      sCtx.lineWidth = 1.4;
+      sCtx.stroke();
+
+      const h1 = iso(0, 12.5, -30);
+      const h2 = iso(0, 12.5, 30);
+      sCtx.beginPath(); sCtx.moveTo(h1.x, h1.y); sCtx.lineTo(h2.x, h2.y);
+      sCtx.strokeStyle = 'rgba(255,255,255,0.75)'; sCtx.lineWidth = 1.2; sCtx.stroke();
+
+      drawEllipseRing(10, 10, 12.5, null, 'rgba(255,255,255,0.75)', 1.2);
+
+      sCtx.strokeStyle = 'rgba(255,255,255,0.28)';
+      sCtx.lineWidth = 1;
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const bot = iso(Math.cos(a) * 102, 4, Math.sin(a) * 74);
+        const top = iso(Math.cos(a) * 106, 36, Math.sin(a) * 77);
+        sCtx.beginPath(); sCtx.moveTo(bot.x, bot.y); sCtx.lineTo(top.x, top.y); sCtx.stroke();
+      }
+    };
+
+    function animate(time) {
+      updateCamera();
+      drawGlobe(time || 0);
+      if (drawerEl.classList.contains('open')) {
+        stadiumAngle += 0.008;
+        drawMiniStadium();
+      }
+      requestAnimationFrame(animate);
+    }
+    requestAnimationFrame(animate);
+  } catch (err) {
+    console.error('Globe canvas initialization failed:', err);
+  }
+});
+</script>
+</body>
+</html>
